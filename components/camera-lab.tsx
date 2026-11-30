@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { GestureRecognizer, NormalizedLandmark } from '@mediapipe/tasks-vision'
@@ -82,9 +82,8 @@ export function CameraLab() {
   const lastObservation = useRef(0)
   const activeCandidate = useRef<Candidate | null>(null)
   useEffect(() => { show.current = landmarks }, [landmarks])
-  useEffect(() => () => { const run = running.current; running.current = null; release(run) }, [])
 
-  function reset(next: Phase = 'idle', message = '') {
+  const reset = useCallback((next: Phase = 'idle', message = '') => {
     const run = running.current
     running.current = null
     release(run)
@@ -97,7 +96,17 @@ export function CameraLab() {
     setConfirmed('')
     blocked.current = null
     gate.current = emptyGate
-  }
+  }, [])
+  useEffect(() => {
+    const pageHide = () => reset()
+    window.addEventListener('pagehide', pageHide)
+    return () => {
+      window.removeEventListener('pagehide', pageHide)
+      const run = running.current
+      running.current = null
+      release(run)
+    }
+  }, [reset])
   async function start(selected = device) {
     reset()
     const element = video.current

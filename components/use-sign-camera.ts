@@ -12,6 +12,12 @@ type Camera = 'idle' | 'permission' | 'active'
 type Landmarker = 'idle' | 'loading' | 'ready' | 'error'
 type Recognition = 'unavailable' | 'waiting' | 'loading' | 'ready' | 'error'
 
+function releaseModel(run: Run) {
+  const close = run.model?.close
+  run.model = undefined
+  if (close) void Promise.resolve(run.inference).then(close, close).catch(() => {})
+}
+
 function dispose(run: Run | null) {
   if (!run) return
   run.controller.abort()
@@ -19,8 +25,7 @@ function dispose(run: Run | null) {
   cancelAnimationFrame(run.frame)
   run.stream?.getTracks().forEach(track => track.stop())
   run.landmarker?.close()
-  const close = run.model?.close
-  if (close) void Promise.resolve(run.inference).then(close).catch(() => {})
+  releaseModel(run)
 }
 function draw(canvas: HTMLCanvasElement | null, video: HTMLVideoElement, result?: Landmarks) {
   if (!canvas) return
@@ -178,6 +183,7 @@ export function useSignCamera(preferred: Preferences['camera'], onSign: (predict
         publish(null)
         run.landmarker = undefined
         tracker.close()
+        releaseModel(run)
         draw(canvas.current, element!)
         setLandmarker('error')
         if (signModelUrl) setRecognition('error')
@@ -235,6 +241,7 @@ export function useSignCamera(preferred: Preferences['camera'], onSign: (predict
       if (runRef.current !== run) return
       run.controller.abort()
       clearTimeout(run.timer)
+      releaseModel(run)
       setLandmarker('error')
       if (signModelUrl) setRecognition('error')
       setStatus('Tana va qo‘l nuqtalari modeli yuklanmadi. Kamera tasviri ochiq, matnni qo‘lda yozish mumkin.')

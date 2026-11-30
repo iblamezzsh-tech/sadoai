@@ -3,8 +3,34 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Preferences } from './core'
 
 export async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); return true }
-  catch { return false }
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Older or embedded browsers may allow user-initiated legacy copying.
+    const field = document.createElement('textarea')
+    field.value = text
+    field.readOnly = true
+    field.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none'
+    const focused = document.activeElement
+    const selection = document.getSelection()
+    const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange()) : []
+    ;(focused?.closest('[role="dialog"]') ?? document.body).appendChild(field)
+    try {
+      field.focus({ preventScroll: true })
+      field.select()
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      field.remove()
+      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
+      if (selection && ranges.length) {
+        selection.removeAllRanges()
+        for (const range of ranges) selection.addRange(range)
+      }
+    }
+  }
 }
 export function polishSpacing(text: string) {
   return text.split('\n').map(line => line.trim().replace(/[ \t]+/g, ' ')).join('\n').trim()
@@ -81,11 +107,13 @@ export function useRecognition(language: string, onText: (text: string) => void)
   const [interim, setInterim] = useState('')
   const session = useRef<Recognition | null>(null)
   const generation = useRef(0)
+  const startTimer = useRef<number | undefined>(undefined)
   const invalidate = useCallback(() => {
+    clearTimeout(startTimer.current)
     generation.current++
     const active = session.current
     session.current = null
-    active?.abort()
+    try { active?.abort() } catch { /* The browser may have already ended recognition. */ }
   }, [])
   useEffect(() => {
     setSupported(!!speechClass())
@@ -102,10 +130,16 @@ export function useRecognition(language: string, onText: (text: string) => void)
     const attempt = ++generation.current
     setState('loading')
     setError('')
+    startTimer.current = window.setTimeout(() => {
+      if (attempt !== generation.current) return
+      cancel()
+      setError('Mikrofon javob bermadi. Qayta urinib ko‘ring yoki javobni yozing.')
+    }, 10_000)
     try {
       const availability = Recognition.available ? await Recognition.available({ langs: [language], processLocally: false }).catch(() => 'unknown') : 'unknown'
       if (attempt !== generation.current) return
       if (availability === 'unavailable') {
+        clearTimeout(startTimer.current)
         setError('Brauzer tanlangan tilni taniy olmaydi. Javobni yozing yoki sozlamalardan boshqa tilni tanlang.')
         setState('idle')
         return
@@ -115,15 +149,21 @@ export function useRecognition(language: string, onText: (text: string) => void)
       recognition.lang = language
       recognition.continuous = true
       recognition.interimResults = true
-      recognition.onstart = () => { if (session.current === recognition) setState('listening') }
+      recognition.onstart = () => {
+        if (session.current !== recognition) return
+        clearTimeout(startTimer.current)
+        setState('listening')
+      }
       recognition.onend = () => {
         if (session.current !== recognition) return
+        clearTimeout(startTimer.current)
         session.current = null
         setState('idle')
         setInterim('')
       }
       recognition.onerror = ({ error: code }) => {
         if (session.current !== recognition) return
+        cancel()
         setError(code === 'not-allowed' || code === 'service-not-allowed' ? 'Mikrofonga ruxsat berilmadi. Javobni yozib kiriting.'
           : code === 'language-not-supported' ? 'Bu brauzer tanlangan tilni taniy olmaydi. Javobni yozing.'
           : code === 'no-speech' ? 'Ovoz eshitilmadi. Qayta urinib ko‘ring.'
@@ -145,10 +185,13 @@ export function useRecognition(language: string, onText: (text: string) => void)
       recognition.start()
     } catch {
       if (attempt !== generation.current) return
-      session.current = null
-      setState('idle')
+      cancel()
       setError('Mikrofon ishga tushmadi. Javobni yozing yoki ruxsatlarni tekshiring.')
     }
   }
-  return { supported, state, error, interim, start, cancel, stop: () => session.current?.stop() }
+  function stop() {
+    try { session.current?.stop() }
+    catch { cancel() }
+  }
+  return { supported, state, error, interim, start, cancel, stop }
 }

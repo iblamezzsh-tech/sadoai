@@ -1,4 +1,4 @@
-const version = 'sadoai-app-4'
+const version = 'sadoai-app-5'
 const pages = ['/', '/muloqot', '/iboralar', '/kamera', '/kamera/tajriba', '/sozlamalar', '/haqida', '/maxfiylik']
 
 self.addEventListener('install', event => {
@@ -28,7 +28,19 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return
   if (event.request.mode === 'navigate' && pages.includes(url.pathname)) {
-    event.respondWith(fetch(event.request).catch(async () => (await caches.match(url.pathname)) || Response.error()))
+    event.respondWith((async () => {
+      const cache = await caches.open(version)
+      try {
+        const response = await fetch(event.request)
+        if (response.ok && !response.redirected && !url.search &&
+            response.headers.get('content-type')?.includes('text/html')) {
+          await cache.put(url.pathname, response.clone()).catch(() => {})
+        }
+        return response
+      } catch {
+        return (await cache.match(url.pathname)) || Response.error()
+      }
+    })())
   } else if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith((async () => {
       const cache = await caches.open(version)

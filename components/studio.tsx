@@ -160,6 +160,7 @@ export function Studio() {
         <button className="button primary" onClick={() => importCamera('append')}>Qoralamaga qo‘shish</button>
         <button className="button secondary" onClick={() => importCamera('separate')}>Alohida xabar yaratish</button>
         <button className="button secondary" onClick={() => importCamera('replace')}>Qoralamani almashtirish</button>
+        <button className="button secondary danger" onClick={() => { setIncoming(''); setTransfer(false); setNotice('Kutilayotgan kamera matni olib tashlandi.') }}>Kamera matnini bekor qilish</button>
       </div>
     </Dialog>
     <Dialog open={display !== null} onChange={open => { if (!open) setDisplay(null) }} title="Xabar" presentation><p className="transcript" dir="auto">{display}</p></Dialog>

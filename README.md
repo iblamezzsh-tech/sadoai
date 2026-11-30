@@ -57,3 +57,11 @@ On `/kamera/tajriba`, select one of the supported generic MediaPipe hand shapes 
 Set `FEEDBACK_WEBHOOK_URL` to an HTTPS POST receiver you control, optionally set the server-only `FEEDBACK_WEBHOOK_TOKEN` for bearer authentication, and rebuild and deploy. The receiver accepts JSON with `category`, `message`, and optional `contact`. Return 2xx only after the feedback is durably accepted and use rate limits at the deployment edge and receiver before public activation. The app uses a seven-second timeout and treats non-2xx responses as failed delivery. Restrict receiver access and define retention for contact details. With no configured receiver, the form offers device-only copy and download.
 
 Run `npm run lint` to check Next.js and React hook rules. Browser tests cover desktop, tablet, and mobile.
+
+### Prepare verified, same-origin MediaPipe assets
+
+Run `npm run models:fetch` before `npm run dev` or `npm run build` on a machine with access to `storage.googleapis.com`. It downloads the generation-pinned Gesture Recognizer and Holistic Landmarker from Google's MediaPipe asset manifest and checks each SHA-256 before installing it. Verified assets are reused on subsequent runs. Deploy the generated files with the app if their license permits distribution in your deployment context. An explicit model URL overrides the generated local path. The dedicated sign-language model still uses its own manifest and evaluation requirements in [SIGN_RECOGNITION.md](SIGN_RECOGNITION.md).
+
+The service worker refreshes cached route documents when those routes load successfully online. It keeps transcript and feedback submission data out of the cache.
+
+Vercel's build command attempts to prepare these two public MediaPipe assets automatically. A network download failure leaves the browser's normal model URL available. A checksum failure stops the build. Set the corresponding public model URL in Vercel to use a separately hosted asset.

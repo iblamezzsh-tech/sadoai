@@ -187,6 +187,9 @@ test('camera transfer preserves drafts and offers append, separate, and explicit
   await transfer('Qo‘shimcha')
   await page.getByRole('dialog').getByRole('button', { name: 'Qoralamaga qo‘shish' }).click()
   await expect(editor).toHaveValue('Avvalgi xabar\nQo‘shimcha')
+  await transfer('Bekor qilinadigan xabar')
+  await page.getByRole('dialog').getByRole('button', { name: 'Kamera matnini bekor qilish' }).click()
+  await expect(editor).toHaveValue('Avvalgi xabar\nQo‘shimcha')
   await transfer('Yangi xabar')
   await page.getByRole('dialog').getByRole('button', { name: 'Qoralamani almashtirish' }).click()
   await expect(editor).toHaveValue('Yangi xabar')
@@ -273,4 +276,65 @@ test('accessibility and camera preferences persist and local data can be reset',
   await expect(page.locator('html')).toHaveAttribute('data-font', 'standard')
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'on')
   await expect(page.getByRole('checkbox', { name: 'Tarixni shu brauzerda saqlash' })).not.toBeChecked()
+})
+
+test('online route loads refresh stale offline documents', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await page.evaluate(async () => {
+    const version = (await caches.keys()).find(key => key.startsWith('sadoai-app-'))
+    if (!version) throw new Error('Application cache is missing')
+    const cache = await caches.open(version)
+    await cache.put('/kamera', new Response('<h1>Stale fixture</h1>', { headers: { 'content-type': 'text/html' } }))
+  })
+  await page.goto('/kamera')
+  await expect(page.getByRole('heading', { name: 'Ishoradan matnga' })).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Ishoradan matnga' })).toBeVisible()
+})
+
+
+test('microphone retries when the browser reports an error without an end event', async ({ page }) => {
+  await page.addInitScript(() => {
+    class FailingRecognition {
+      onerror?: (event: { error: string }) => void
+      start() {
+        Reflect.set(window, 'recognitionAttempts', (Reflect.get(window, 'recognitionAttempts') ?? 0) + 1)
+        queueMicrotask(() => this.onerror?.({ error: 'network' }))
+      }
+      abort() {}
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: FailingRecognition })
+  })
+  await page.goto('/muloqot')
+  await page.getByRole('button', { name: 'Suhbatdosh javobi' }).click()
+  const start = page.getByRole('button', { name: 'Mikrofonni yoqish' })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await start.click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Ovoz xizmati bilan aloqa uzildi' })).toBeVisible()
+    await expect(start).toBeEnabled()
+    expect(await page.evaluate(() => Reflect.get(window, 'recognitionAttempts'))).toBe(attempt + 1)
+  }
+})
+
+test('studio copy uses the browser fallback and restores keyboard focus', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('Unavailable') } } })
+    document.execCommand = command => {
+      const active = document.activeElement
+      if (command !== 'copy' || !(active instanceof HTMLTextAreaElement)) return false
+      Reflect.set(window, 'legacyCopiedText', active.value)
+      return true
+    }
+  })
+  await page.goto('/muloqot')
+  await page.getByRole('textbox', { name: 'Xabar matni' }).fill('Nusxalanadigan matn')
+  const copy = page.getByRole('button', { name: 'Nusxalash', exact: true })
+  await copy.focus()
+  await copy.press('Enter')
+  await expect(page.getByText('Matn nusxalandi.')).toBeVisible()
+  expect(await page.evaluate(() => Reflect.get(window, 'legacyCopiedText'))).toBe('Nusxalanadigan matn')
+  await expect(copy).toBeFocused()
 })
