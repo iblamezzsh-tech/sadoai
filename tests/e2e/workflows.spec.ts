@@ -156,9 +156,10 @@ test('landmark download failure keeps preview usable until the user stops it', a
       return stream
     } })
   })
-  await page.route('**/holistic_landmarker.task*', route => route.abort())
+  await page.route('**/vision/preview/holistic.js', route => route.abort())
   await page.goto('/kamera')
   await page.getByRole('button', { name: 'Kamerani yoqish' }).click()
+  await page.getByRole('checkbox', { name: 'Qo‘l, yuz va tana nuqtalarini ko‘rsatish' }).check()
   await expect(page.getByRole('alert').filter({ hasText: 'nuqtalari modeli yuklanmadi' })).toBeVisible()
   await expect(page.locator('video')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Jonli matn' })).toHaveValue('')

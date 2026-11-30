@@ -65,3 +65,5 @@ Run `npm run models:fetch` before `npm run dev` or `npm run build` on a machine 
 The service worker refreshes cached route documents when those routes load successfully online. It keeps transcript and feedback submission data out of the cache.
 
 Vercel's build command attempts to prepare these two public MediaPipe assets automatically. A network download failure leaves the browser's normal model URL available. A checksum failure stops the build. Set the corresponding public model URL in Vercel to use a separately hosted asset.
+
+Without a configured Uzbek sign model, the camera's optional landmark overlay loads the npm-packaged MediaPipe Holistic preview assets from the SadoAI origin. Enable the overlay to load the preview runtime. The trained sign model still uses the separate Tasks Vision landmark contract.

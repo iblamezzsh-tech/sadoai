@@ -7,7 +7,7 @@ import type { SequenceModel } from '@/lib/sign-vision'
 const signModelUrl = process.env.NEXT_PUBLIC_UZ_SIGN_MODEL_URL
 import type { Preferences } from '@/lib/core'
 
-type Run = { controller: AbortController; stream?: MediaStream; landmarker?: HolisticLandmarker; model?: SequenceModel; inference?: Promise<void>; frame: number; timer?: number }
+type Run = { controller: AbortController; stream?: MediaStream; landmarker?: HolisticLandmarker; model?: SequenceModel; closePreview?: () => void; inference?: Promise<void>; frame: number; timer?: number }
 type Camera = 'idle' | 'permission' | 'active'
 type Landmarker = 'idle' | 'loading' | 'ready' | 'error'
 type Recognition = 'unavailable' | 'waiting' | 'loading' | 'ready' | 'error'
@@ -25,6 +25,7 @@ function dispose(run: Run | null) {
   cancelAnimationFrame(run.frame)
   run.stream?.getTracks().forEach(track => track.stop())
   run.landmarker?.close()
+  run.closePreview?.()
   releaseModel(run)
 }
 function draw(canvas: HTMLCanvasElement | null, video: HTMLVideoElement, result?: Landmarks) {
@@ -138,6 +139,51 @@ export function useSignCamera(preferred: Preferences['camera'], onSign: (predict
         : code === 'NotFoundError' || code === 'OverconstrainedError'
           ? 'Kamera topilmadi. Qurilmani tekshiring yoki boshqa kamerani tanlang.'
           : 'Kamera ishga tushmadi. Qayta urinib ko‘ring.')
+      return
+    }
+
+    if (!signModelUrl) {
+      let preview: Awaited<ReturnType<typeof import('@/lib/landmark-preview').createLandmarkPreview>> | undefined
+      let pending: Promise<void> | undefined
+      let last = 0
+      let lastMediaTime = -1
+      const { signal } = run.controller
+      run.closePreview = () => {
+        void Promise.resolve(pending).catch(() => {}).then(() => preview?.close()).catch(() => {})
+      }
+
+      function failPreview() {
+        if (runRef.current !== run) return
+        run.controller.abort()
+        run.closePreview?.()
+        run.closePreview = undefined
+        cancelAnimationFrame(run.frame)
+        draw(canvas.current, element!)
+        setLandmarker('error')
+        setStatus('Tana va qo‘l nuqtalari modeli yuklanmadi. Kamera tasviri ochiq, matnni qo‘lda yozish mumkin.')
+      }
+
+      function previewFrame(now: number) {
+        if (runRef.current !== run || signal.aborted || !element) return
+        if (overlayRef.current && !document.hidden && !pending && now - last >= sampleInterval &&
+            element.readyState >= 2 && element.currentTime !== lastMediaTime) {
+          last = now
+          lastMediaTime = element.currentTime
+          if (!preview) {
+            setLandmarker('loading')
+            pending = import('@/lib/landmark-preview').then(async runtime => {
+              preview = await runtime.createLandmarkPreview(signal, landmarks => {
+                if (runRef.current === run && overlayRef.current) draw(canvas.current, element, landmarks)
+              })
+              if (runRef.current === run) setLandmarker('ready')
+            }).catch(failPreview).finally(() => { pending = undefined })
+          } else {
+            pending = preview.send({ image: element }).catch(failPreview).finally(() => { pending = undefined })
+          }
+        }
+        run.frame = requestAnimationFrame(previewFrame)
+      }
+      run.frame = requestAnimationFrame(previewFrame)
       return
     }
 
