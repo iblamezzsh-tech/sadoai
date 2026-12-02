@@ -22,16 +22,16 @@ export function Site({page}:{page:string}){
  useEffect(()=>{const viewport=window.visualViewport;if(!viewport)return;const update=()=>{const active=document.activeElement;const editing=active instanceof HTMLInputElement||active instanceof HTMLTextAreaElement;document.documentElement.dataset.softKeyboard=String(editing&&viewport.height<window.innerHeight-130)};viewport.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',update);return()=>{viewport.removeEventListener('resize',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',update);delete document.documentElement.dataset.softKeyboard}},[])
  useEffect(()=>{
    const keyboard=(event:KeyboardEvent)=>{if(event.key==='Tab')document.documentElement.dataset.keyboardNav='true'}
-   const pointer=()=>{delete document.documentElement.dataset.keyboardNav;if(document.activeElement===skipRef.current)skipRef.current?.blur()}
+   const pointer=(event:PointerEvent)=>{if(skipRef.current?.contains(event.target as Node))return;delete document.documentElement.dataset.keyboardNav;if(document.activeElement===skipRef.current)skipRef.current?.blur()}
    document.addEventListener('keydown',keyboard,true)
    document.addEventListener('pointerdown',pointer,true)
    return ()=>{document.removeEventListener('keydown',keyboard,true);document.removeEventListener('pointerdown',pointer,true);delete document.documentElement.dataset.keyboardNav}
  },[])
- useEffect(()=>{setMenu(false);if(document.activeElement===skipRef.current)skipRef.current?.blur()},[page])
+ useEffect(()=>{setMenu(false)},[page])
  const nav=(section:Section)=>{const Icon=icons[section];return <Link key={section} className={'navlink '+(page===section?'current':'')} aria-current={page===section?'page':undefined} href={'/'+section} onClick={()=>setMenu(false)}><Icon size={18}/><span>{t(lang,section)}</span></Link>}
  const language=<label className="lang-control"><Globe2 size={17}/><span className="sr-only">{t(lang,'language')}</span><select value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="uz">UZ</option><option value="ru">RU</option><option value="en">EN</option></select></label>
  return <>
- <a ref={skipRef} className="skip" href="#main" onClick={event=>{const main=document.getElementById('main');if(main){event.preventDefault();main.focus({preventScroll:true});main.scrollIntoView({block:'start',behavior:'instant'})}}}>{t(lang,'skip')}</a>
+ <a ref={skipRef} className="skip" href="#main" >{t(lang,'skip')}</a>
  <header className="top"><div className="nav-wrap">
   <Link className="brand" href="/" aria-label="Sado AI"><Mark/><span>sado<span className="brand-ai">.</span></span></Link>
   <nav className="desktop-nav" aria-label={v(lang,'primaryNav')}><Link className="navlink" href="/" aria-current={page==='home'?'page':undefined}>{t(lang,'home')}</Link>{(['connect','learn'] as const).map(nav)}</nav>
