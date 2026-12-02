@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowRight, AudioLines, BookOpen, Building2, Camera, ChevronRight, Globe2, Home, MessageCircle, Microscope, Mic, Settings, Users, Volume2, Keyboard, Menu, X, ShieldCheck } from 'lucide-react'
 import { t, tr, descriptions, sections, type Lang, type Section } from '@/lib/copy'
 import { load, save, clearLocal } from '@/lib/local'
@@ -15,10 +15,19 @@ export function Site({page}:{page:string}){
  const [lang,setLang]=useState<Lang>('uz'),[prefs,setPrefs]=useState<Prefs>(defaults),[ready,setReady]=useState(false),[menu,setMenu]=useState(false)
  useEffect(()=>{const l=load<Lang>('lang','uz');setLang(['uz','ru','en'].includes(l)?l:'uz');setPrefs({...defaults,...load<Prefs>('prefs',defaults)});setReady(true)},[])
  useEffect(()=>{if(!ready)return;document.documentElement.lang=lang;document.documentElement.dataset.theme=prefs.theme;document.documentElement.dataset.font=prefs.font;document.documentElement.dataset.contrast=String(prefs.contrast);document.documentElement.dataset.motion=String(prefs.motion);save('lang',lang);save('prefs',prefs)},[ready,lang,prefs])
+ const skipRef=useRef<HTMLAnchorElement>(null)
+ useEffect(()=>{
+   const keyboard=(event:KeyboardEvent)=>{if(event.key==='Tab')document.documentElement.dataset.keyboardNav='true'}
+   const pointer=()=>{delete document.documentElement.dataset.keyboardNav;if(document.activeElement===skipRef.current)skipRef.current?.blur()}
+   document.addEventListener('keydown',keyboard,true)
+   document.addEventListener('pointerdown',pointer,true)
+   return ()=>{document.removeEventListener('keydown',keyboard,true);document.removeEventListener('pointerdown',pointer,true);delete document.documentElement.dataset.keyboardNav}
+ },[])
+ useEffect(()=>{setMenu(false);if(document.activeElement===skipRef.current)skipRef.current?.blur()},[page])
  const nav=(section:Section)=>{const Icon=icons[section];return <Link key={section} className={'navlink '+(page===section?'current':'')} aria-current={page===section?'page':undefined} href={'/'+section} onClick={()=>setMenu(false)}><Icon size={18}/><span>{t(lang,section)}</span></Link>}
  const language=<label className="lang-control"><Globe2 size={17}/><span className="sr-only">{t(lang,'language')}</span><select value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="uz">UZ</option><option value="ru">RU</option><option value="en">EN</option></select></label>
  return <>
- <a className="skip" href="#main">{t(lang,'skip')}</a>
+ <a ref={skipRef} className="skip" href="#main" onClick={event=>{const main=document.getElementById('main');if(main){event.preventDefault();main.focus({preventScroll:true});main.scrollIntoView({block:'start',behavior:'instant'})}}}>{t(lang,'skip')}</a>
  <header className="top"><div className="nav-wrap">
   <Link className="brand" href="/" aria-label="Sado AI"><Mark/><span>sado<span className="brand-ai">.</span></span></Link>
   <nav className="desktop-nav" aria-label={t(lang,'more')}>{sections.map(nav)}</nav>
