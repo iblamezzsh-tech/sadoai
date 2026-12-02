@@ -112,7 +112,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </div></header>
     {!state.online && <div className="offline" role="status"><WifiOff size={17} /> Internet aloqasi yo‘q. Matn va ochilgan sahifalardan foydalanish mumkin.</div>}
     <main id="main" tabIndex={-1}>{children}</main>
-    <footer className="site-footer"><div className="shell footer-inner"><div><Brand /><p>Har bir insonning ovozi bor.</p></div><nav aria-label="Sahifa oxiridagi havolalar"><Link href="/haqida">Loyiha haqida</Link><Link href="/maxfiylik">Maxfiylik</Link><Link href="/sozlamalar">Sozlamalar</Link></nav></div><div className="shell footer-bottom">© {new Date().getFullYear()} SadoAI · O‘zbekcha muloqot platformasi</div></footer>
+    <footer className="site-footer"><div className="shell footer-inner"><div><Brand /><p>Har bir insonning ovozi bor.</p></div><nav aria-label="Sahifa oxiridagi havolalar"><Link href="/#ekotizim">Ekotizim</Link><Link href="/haqida">Loyiha haqida</Link><Link href="/maxfiylik">Maxfiylik</Link><Link href="/sozlamalar">Sozlamalar</Link></nav></div><div className="shell footer-bottom">© {new Date().getFullYear()} SadoAI · O‘zbekcha muloqot platformasi</div></footer>
     <nav className="mobile-nav" aria-label="Mobil menyu">{nav.map(({ href, label, icon: Icon }) => <NavLink online={state.online} key={href} href={href} active={href === path}><Icon size={20} /><span>{label}</span></NavLink>)}</nav>
     <div className="toast-region" role="status" aria-live="polite">{state.notice && <span className="toast">{state.notice}</span>}</div>
   </Context.Provider>
